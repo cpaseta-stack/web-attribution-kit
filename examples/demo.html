@@ -12,7 +12,12 @@
 </head>
 <body>
   <h1>web-attribution-kit — Synthetic Demo</h1>
-  <p>Offline synthetic page using fictional data and simulated destinations only (no external requests).</p>
+  <p>
+    Offline synthetic page using fictional data and simulated destinations only (no external requests).
+    <strong>Note:</strong> this demo assumes consent has already been granted by the host application
+    for demonstration purposes; it is <strong>not</strong> a Consent Management Platform (CMP).
+    Use <em>Revoke &amp; Clear Attribution</em> to test explicit revocation.
+  </p>
 
   <form id="demo-form">
     <label>
@@ -27,7 +32,7 @@
       Simulated WhatsApp CTA (no network)
     </a>
     <button type="button" id="expire-btn">Simulate TTL Expiry</button>
-    <button type="button" id="clear-btn">Clear Attribution</button>
+    <button type="button" id="clear-btn">Revoke &amp; Clear Attribution</button>
   </div>
 
   <h2>State</h2>
@@ -43,6 +48,8 @@
       getAttribution,
       clearAttribution,
       isAttributionExpired,
+      getLegacyGclid,
+      buildLegacyPayload,
       attachHiddenFieldsToForm,
       bindWhatsAppClick,
       STORAGE_KEY,
@@ -102,7 +109,14 @@
     });
 
     // Expose safe read helpers for automated browser E2E verification
-    window.__demoKit = { getAttribution, isAttributionExpired, attachHiddenFieldsToForm, STORAGE_KEY };
+    window.__demoKit = {
+      getAttribution,
+      isAttributionExpired,
+      getLegacyGclid,
+      buildLegacyPayload,
+      attachHiddenFieldsToForm,
+      STORAGE_KEY,
+    };
   </script>
 </body>
 </html>

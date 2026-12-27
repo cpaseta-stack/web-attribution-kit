@@ -19,7 +19,8 @@
     "node": ">=18.0.0"
   },
   "scripts": {
-    "test": "node --test tests/*.test.js"
+    "test": "node --test tests/*.test.js",
+    "test:e2e": "node tests/e2e.browser.mjs"
   },
   "keywords": [
     "gclid",

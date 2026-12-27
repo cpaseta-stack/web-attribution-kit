@@ -135,3 +135,15 @@
 - El kit **no autoenvía** al capturar; el envío es explícito y opcional (sendLegacyPayload o sendToEndpoint con URL que pasa el consumidor). No hay URLs hardcodeadas.
 - Si el entorno no tiene `fetch` (p. ej. algún Node antiguo), sendToEndpoint/sendLegacyPayload rechazan con error claro.
 - No llama a WhatsApp API ni a Google Ads.
+
+
+---
+
+## Política de claves heredadas (`gclid`), fallback y click IDs (actualización CERT01-REM01)
+
+1. **Expiración efectiva:** si `web_attribution_data` vence por TTL o contiene datos corruptos, `getStored()` purga tanto `web_attribution_data` como `gclid`. Ni `getLegacyGclid()`, ni `buildLegacyPayload()`, ni `sendLegacyPayload()` reviven ni transmiten un identificador vencido.
+2. **Revocación y limpieza explícita:** `clearAttribution()` elimina ambas claves por defecto (`clearLegacy !== false`).
+3. **Sustitución de identificadores:** `saveAttribution()` actualiza `gclid` solo cuando `legacyMode: true` y existe un `gclid` válido; en caso contrario elimina cualquier `gclid` heredado previo.
+4. **Compatibilidad heredada aislada:** únicamente cuando `web_attribution_data` no existe se permite leer un `gclid` preexistente sin TTL para migración (desactivable con `{ allowLegacyFallback: false }`).
+5. **Fallback resiliente en memoria:** todas las operaciones de almacenamiento (`getItem`, `setItem`, `removeItem` y acceso a `globalThis.localStorage`) caen transparentemente en almacenamiento en memoria si `localStorage` no existe o lanza excepciones.
+6. **Alineación `fbclid` / `msclkid`:** `fbclid` y `msclkid` aislados son reconocidos como atribución significativa en `hasMeaningfulAttribution()`, persistidos en almacenamiento, expuestos en `buildPayload()` e inyectados como campos ocultos en `attachHiddenFieldsToForm()` (10 campos ocultos).

@@ -20,5 +20,8 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Run Node test suite
+      - name: Run Node unit and regression tests
         run: npm test
+
+      - name: Run reproducible real-browser E2E test
+        run: npm run test:e2e

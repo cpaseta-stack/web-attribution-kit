@@ -66,7 +66,7 @@ describe('DOM security and untrusted URL input handling', () => {
     const form = createMockForm();
     const { attached } = attachHiddenFieldsToForm(form);
 
-    assert.strictEqual(attached, 8);
+    assert.strictEqual(attached, 10);
     assert.strictEqual(form.innerHtmlWrites, 0);
     assert.ok(form.inputs.every((el) => el.tagName === 'INPUT' && el.type === 'hidden'));
 

@@ -12,6 +12,8 @@ const HIDDEN_FIELD_NAMES = [
   'utm_campaign',
   'utm_term',
   'utm_content',
+  'fbclid',
+  'msclkid',
   'attribution_captured_at',
   'attribution_storage_version',
 ];

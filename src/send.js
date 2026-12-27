@@ -39,8 +39,8 @@ export function sendToEndpoint(url, payload, opts = {}) {
  * @returns {Promise<{ sent: true, response: Response } | { sent: false, reason: 'no_gclid', payload: object }>}
  */
 export function sendLegacyPayload(url, opts = {}) {
-  const { source, ...fetchOpts } = opts;
-  const payload = buildLegacyPayload({ source });
+  const { source, allowLegacyFallback, ...fetchOpts } = opts;
+  const payload = buildLegacyPayload({ source, allowLegacyFallback });
   const hasGclid = payload.gclid != null && String(payload.gclid).trim() !== '';
   if (!hasGclid) {
     return Promise.resolve({ sent: false, reason: 'no_gclid', payload });

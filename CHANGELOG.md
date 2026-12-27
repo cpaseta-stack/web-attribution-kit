@@ -1,6 +1,18 @@
 # CHANGELOG — web-attribution-kit
 
-## [0.3.0] — 2026-03-15
+## [0.3.0] — Release Candidate (CERT01-REM01)
+
+### Corregido y endurecido (CERT01-REM01)
+
+- **Expiración efectiva de clave heredada (`gclid`):** la expiración o corrupción de `web_attribution_data` purga ambas claves; `buildLegacyPayload()` y `sendLegacyPayload()` ya nunca reviven ni transmiten identificadores expirados.
+- **Revocación y sustitución:** `clearAttribution()` purga ambas claves por defecto (`clearLegacy !== false`); guardar una nueva atribución actualiza o limpia cualquier `gclid` heredado previo.
+- **Fallback resiliente en memoria:** todas las operaciones de almacenamiento caen transparentemente en memoria cuando `localStorage` no está disponible o lanza excepciones (`SecurityError`, `QuotaExceededError`, etc.).
+- **Alineación `fbclid` / `msclkid`:** reconocidos como atribución significativa en `hasMeaningfulAttribution()`, persistidos en almacenamiento, expuestos en `buildPayload()` e inyectados en formularios (`attachHiddenFieldsToForm()`, 10 campos ocultos).
+- **Pruebas y CI:** añadidos `tests/remediationRegressions.test.js` (10 pruebas de regresión) y `tests/e2e.browser.mjs` (E2E automatizado reproducible en navegador real, integrado en `npm run test:e2e` y GitHub Actions CI).
+
+---
+
+## [0.3.0-base] — 2026-03-15
 
 ### Añadido (helper opcional de envío HTTP)
 

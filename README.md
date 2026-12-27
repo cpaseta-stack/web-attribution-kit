@@ -9,15 +9,20 @@ Zero-dependency ES module library for capturing and preserving **GCLID**, **UTM*
 
 - **Zero production dependencies:** pure ES modules (`"type": "module"`), compatible with modern browsers and Node.js >= 18.
 - **URL capture:** extracts `gclid`, `utm_source`, `utm_medium`, `utm_campaign`, `utm_term`, `utm_content`, `fbclid`, `msclkid`, `landing_path`, and `referrer` via `captureFromUrl()` / `captureAndSave()`.
-- **Expiring storage with resilient fallback:** stores attribution in `localStorage` under `web_attribution_data` with `timestamp`, `expires_at` (configurable `ttlDays`, default `30`), and `version`. Automatically falls back to in-memory storage when `localStorage` is unavailable or restricted, and supports reading/writing the legacy `gclid` key (`legacyMode`, `getLegacyGclid()`).
-- **Safe form binding:** `attachHiddenFieldsToForm(form, { fieldPrefix })` creates hidden `<input>` elements using `document.createElement('input')` and `.value` assignment (never `innerHTML`), idempotently attaching attribution fields.
+- **Expiring storage with resilient fallback:** stores attribution in `localStorage` under `web_attribution_data` with `captured_at`, `expires_at` (configurable `ttlDays`, default `30`), and `version`. Transparently falls back to in-memory storage when `localStorage` is unavailable **or** throws exceptions (`SecurityError`, `QuotaExceededError`, etc.).
+- **Strict legacy key (`gclid`) lifecycle policy:**
+  - *Expiration:* when the primary record (`web_attribution_data`) expires or is corrupted, **both** `web_attribution_data` and the legacy `gclid` key are purged immediately; `buildLegacyPayload()` and `sendLegacyPayload()` never revive or transmit expired identifiers.
+  - *Replacement:* saving a new attribution record updates or removes `gclid` so stale identifiers from prior sessions never linger.
+  - *Revocation & cleanup:* calling `clearAttribution()` removes both `web_attribution_data` and `gclid` by default (opt out only via `{ clearLegacy: false }`).
+  - *Standalone compatibility:* if no primary record exists, a pre-existing standalone `gclid` key written by an older script remains readable for migration unless `{ allowLegacyFallback: false }` is passed, and is removed upon replacement or `clearAttribution()`.
+- **Safe form binding:** `attachHiddenFieldsToForm(form, { fieldPrefix })` creates 10 hidden `<input>` elements (`gclid`, `utm_*`, `fbclid`, `msclkid`, `attribution_captured_at`, `attribution_storage_version`) using `document.createElement('input')` and `.value` assignment (never `innerHTML`), idempotently.
 - **Payloads & persistence events:** `buildPayload()`, `buildLegacyPayload()`, and `buildAttributionEvent()` generate normalized objects for backend handoff or analytics.
 - **WhatsApp CTA enrichment (no API calls):** `trackWhatsAppClick()` and `bindWhatsAppClick()` enrich click events with current attribution and emit a `CustomEvent` (`attribution:whatsapp_click_bound`). This kit **never** calls the WhatsApp API or sends messages on its own.
 - **Opt-in HTTP helper:** `sendToEndpoint(url, payload, opts)` and `sendLegacyPayload(url, opts)` never hardcode URLs and never auto-execute on capture; the caller explicitly supplies the destination URL and decides when to invoke them.
 
 ## Privacy & Consent Notice
 
-> **Important:** Obtaining user consent and complying with applicable privacy regulations (such as GDPR, ePrivacy, CCPA/CPRA, or local cookie/storage laws) is **exclusively the responsibility of the integrating application**. This library does **not** implement a Consent Management Platform (CMP) and does **not** guarantee automatic regulatory compliance. Gate calls to `captureAndSave()`, `saveAttribution()`, and `sendToEndpoint()` behind your application's consent state.
+> **Important:** Obtaining user consent and complying with applicable privacy regulations (such as GDPR, ePrivacy, CCPA/CPRA, or local cookie/storage laws) is **exclusively the responsibility of the integrating application**. This library does **not** implement a Consent Management Platform (CMP) and does **not** guarantee automatic regulatory compliance. Gate calls to `captureAndSave()`, `saveAttribution()`, and `sendToEndpoint()` behind your application's consent state, and call `clearAttribution()` immediately upon consent revocation (which purges both primary and legacy keys). The included [examples/demo.html](examples/demo.html) simulates granted consent for demonstration only and is **not** a CMP.
 
 ## Installation
 
@@ -71,6 +76,9 @@ Run the complete Node.js test suite (no external test runner required):
 npm test
 # or directly:
 node --test tests/*.test.js
+
+# Reproducible real-browser E2E (uses local Chrome/Chromium/Edge or CHROME_BIN):
+npm run test:e2e
 ```
 
 ## Authorship & Contributions

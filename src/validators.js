@@ -34,13 +34,22 @@ export function parseAndValidateFromParams(params, extra = {}) {
 }
 
 /**
- * Check if attribution data has at least one meaningful field (gclid or any utm).
+ * Check if attribution data has at least one meaningful field (gclid, fbclid, msclkid, or any utm).
  * @param {Record<string, *>} data
  * @returns {boolean}
  */
 export function hasMeaningfulAttribution(data) {
   if (!data || typeof data !== 'object') return false;
-  const meaningful = ['gclid', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'];
+  const meaningful = [
+    'gclid',
+    'utm_source',
+    'utm_medium',
+    'utm_campaign',
+    'utm_term',
+    'utm_content',
+    'fbclid',
+    'msclkid',
+  ];
   return meaningful.some((k) => isNonEmptyString(data[k]));
 }
 

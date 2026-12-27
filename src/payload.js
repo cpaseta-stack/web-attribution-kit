@@ -8,12 +8,12 @@ import { getStored, getLegacyGclid } from './storage.js';
 /**
  * Build public payload from stored attribution (or from provided data).
  * @param {Record<string, *> | null} [overrideData] - If provided, use this instead of storage
- * @returns {object} Standard payload: gclid, utm_*, landing_path, referrer, captured_at, storage_version
+ * @returns {object} Standard payload: gclid, utm_*, fbclid, msclkid, landing_path, referrer, captured_at, storage_version
  */
 export function buildPayload(overrideData = null) {
-  const data = overrideData !== undefined && overrideData !== null
-    ? overrideData
-    : (getStored()?.data ?? {});
+  const hasOverride = overrideData !== undefined && overrideData !== null;
+  const stored = hasOverride ? null : getStored();
+  const data = hasOverride ? overrideData : (stored?.data ?? {});
 
   return {
     gclid: data.gclid ?? null,
@@ -26,20 +26,25 @@ export function buildPayload(overrideData = null) {
     msclkid: data.msclkid ?? null,
     landing_path: data.landing_path ?? null,
     referrer: data.referrer ?? null,
-    captured_at: data.captured_at ?? getStored()?.captured_at ?? new Date().toISOString(),
+    captured_at: data.captured_at ?? stored?.captured_at ?? new Date().toISOString(),
     storage_version: data.storage_version ?? STORAGE_VERSION,
   };
 }
 
 /**
- * Build payload compatible with Script 2 original: { gclid, source }.
- * Use for POST body when replicating the partner's Apps Script handoff (endpoint configurable by consumer).
- * @param {{ source?: string }} [opts] - e.g. { source: 'formulario' }
+ * Build legacy handoff payload: { gclid, source }.
+ * Respects primary TTL expiration (expired records purge legacy key and never revive).
+ * @param {{ source?: string, allowLegacyFallback?: boolean }} [opts]
  * @returns {{ gclid: string | null, source: string | null }}
  */
 export function buildLegacyPayload(opts = {}) {
   const stored = getStored();
-  const gclid = stored?.data?.gclid ?? getLegacyGclid() ?? null;
+  let gclid = null;
+  if (stored) {
+    gclid = stored.data?.gclid ?? null;
+  } else if (opts.allowLegacyFallback !== false) {
+    gclid = getLegacyGclid();
+  }
   return {
     gclid: gclid && String(gclid).trim() ? String(gclid).trim() : null,
     source: opts.source ?? null,
