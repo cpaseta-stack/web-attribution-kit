@@ -1,6 +1,13 @@
 # CHANGELOG — web-attribution-kit
 
-## [0.3.0] — Release Candidate (CERT01-REM02)
+## [0.3.0] — Release Candidate (CERT01-REM03)
+
+### Cierre de cobertura y alineación editorial (REM03 — H003-5, sin cambios en `src/`)
+
+- Restauradas en `tests/remediationRegressions.test.js` las dos pruebas de regresión de REM01 adaptadas al contrato REM02 (`corrupted JSON in primary storage purges both keys safely and does not fetch` y `replacing attribution with non-gclid params removes stale legacy gclid`; suite total: 48 pruebas).
+- Unificadas las firmas iniciales de `CONTRACT.md` con los retornos y parámetros vigentes de REM02 (`saveAttribution`, `clearAttribution`, `getLegacyGclid`, `getStorageHealth`, `attachHiddenFieldsToForm`, `clearHiddenFieldsFromForm`, `buildLegacyPayload` y `sendLegacyPayload`).
+
+## [0.3.0-rem02] — Release Candidate (CERT01-REM02)
 
 ### Remediación integral de consistencia de almacenamiento y formularios (REM02 — H003-1 a H003-4)
 

@@ -210,6 +210,83 @@ describe('REM02 / QA01 diagnostics: H003-1 & H003-2 expiration and revocation un
       env.restore();
     }
   });
+
+  it('corrupted JSON in primary storage purges both keys safely and does not fetch', async () => {
+    const env = createControllableLocalStorage();
+    let fetchCalls = 0;
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = async () => {
+      fetchCalls++;
+      return { ok: true };
+    };
+    try {
+      clearAttribution();
+      env.map.clear();
+
+      // Seed corrupted primary record alongside a stale legacy gclid key
+      getStorage().setItem(STORAGE_KEY, '{corrupted-json');
+      getStorage().setItem(LEGACY_GCLID_KEY, 'STALE_GCLID');
+
+      assert.strictEqual(getStored(), null);
+      assert.strictEqual(getLegacyGclid({ allowOrphan: true }), null);
+      assert.strictEqual(env.map.has(STORAGE_KEY), false);
+      assert.strictEqual(env.map.has(LEGACY_GCLID_KEY), false);
+
+      const sendRes = await sendLegacyPayload(TEST_URL, {
+        source: 'corrupt',
+        allowLegacyFallback: true,
+      });
+      assert.strictEqual(sendRes.sent, false);
+      assert.strictEqual(sendRes.reason, 'no_gclid');
+      assert.strictEqual(fetchCalls, 0);
+    } finally {
+      globalThis.fetch = origFetch;
+      env.restore();
+    }
+  });
+
+  it('replacing attribution with non-gclid params removes stale legacy gclid', async () => {
+    const env = createControllableLocalStorage();
+    let fetchCalls = 0;
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = async () => {
+      fetchCalls++;
+      return { ok: true };
+    };
+    try {
+      clearAttribution();
+      env.map.clear();
+
+      saveAttribution({ gclid: 'OLD_GCLID' }, { legacyMode: true });
+      assert.strictEqual(getLegacyGclid(), 'OLD_GCLID');
+      assert.strictEqual(env.map.get(LEGACY_GCLID_KEY), 'OLD_GCLID');
+
+      const replaced = saveAttribution(
+        { utm_source: 'newsletter', utm_medium: 'email' },
+        { legacyMode: true }
+      );
+      assert.strictEqual(replaced.saved, true);
+      assert.strictEqual(replaced.persisted, true);
+      assert.strictEqual(getAttribution().utm_source, 'newsletter');
+      assert.strictEqual(getAttribution().gclid, null);
+      assert.strictEqual(getLegacyGclid({ allowOrphan: true }), null);
+      assert.strictEqual(env.map.has(LEGACY_GCLID_KEY), false);
+
+      const legacyPayload = buildLegacyPayload({ source: 'email', allowLegacyFallback: true });
+      assert.strictEqual(legacyPayload.gclid, null);
+
+      const sendRes = await sendLegacyPayload(TEST_URL, {
+        source: 'email',
+        allowLegacyFallback: true,
+      });
+      assert.strictEqual(sendRes.sent, false);
+      assert.strictEqual(sendRes.reason, 'no_gclid');
+      assert.strictEqual(fetchCalls, 0);
+    } finally {
+      globalThis.fetch = origFetch;
+      env.restore();
+    }
+  });
 });
 
 describe('REM02 / QA01 diagnostics: H003-3 integral fallback consistency and recovery', () => {

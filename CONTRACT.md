@@ -15,18 +15,23 @@
 
 ### saveAttribution(data [, opts])
 
-- **Entrada:** `data` — objeto con claves gclid, utm_source, etc. `opts`: `{ ttlDays?: number, force?: boolean, legacyMode?: boolean }`. Si `legacyMode: true`, además escribe `data.gclid` en la clave `'gclid'` para compatibilidad con scripts originales.
-- **Salida:** `{ saved: boolean, payload: object | null }`.
-- **Invariante:** Solo persiste si hay al menos un campo significativo (gclid o algún utm) o `force: true`.
+- **Entrada:** `data` — objeto con claves `gclid`, `utm_*`, `fbclid`, `msclkid`, etc. `opts`: `{ ttlDays?: number, force?: boolean, legacyMode?: boolean }`. Si `legacyMode: true` y existe `gclid`, además escribe `data.gclid` en la clave `'gclid'`; en caso contrario elimina cualquier `'gclid'` previo.
+- **Salida:** `{ saved: boolean, payload: object | null, persisted: boolean, persistenceErrors: Array<{ operation: string, key: string, message: string }> }`.
+- **Invariante:** Solo persiste si hay al menos un campo significativo (`gclid`, `fbclid`, `msclkid` o algún `utm_*`) o `force: true`.
 
 ### clearAttribution([opts])
 
-- **Entrada:** `opts`: `{ legacyMode?: boolean }`. Si `legacyMode: true`, también borra la clave `'gclid'`.
-- **Salida:** void.
+- **Entrada:** `opts`: `{ legacyMode?: boolean, clearLegacy?: boolean }`. Por defecto purga tanto `web_attribution_data` como `'gclid'` (`clearLegacy !== false`).
+- **Salida:** `{ cleared: true, persisted: boolean, persistenceErrors: Array<{ operation: string, key: string, message: string }> }`.
 
-### getLegacyGclid()
+### getLegacyGclid([opts])
 
-- **Salida:** `string | null`. Valor de la clave legacy `'gclid'` en storage (para compatibilidad con scripts que leían esa clave).
+- **Entrada:** `opts`: `{ allowOrphan?: boolean }` (por defecto `false`).
+- **Salida:** `string | null`. Devuelve el `gclid` del registro principal vigente; ante clave huérfana sin registro principal/TTL devuelve `null` salvo opt-in explícito `{ allowOrphan: true }` con sesión no invalidada y almacenamiento legible.
+
+### getStorageHealth()
+
+- **Salida:** `{ mode: 'uninitialized' | 'active' | 'invalidated', dirtyPersist: boolean, lastErrors: Array<object> }`. Permite al integrador inspeccionar el estado lógico y los fallos de persistencia pendientes de reconciliación.
 
 ### isAttributionPresent()
 
@@ -39,8 +44,13 @@
 ### attachHiddenFieldsToForm(formElement [, opts])
 
 - **Entrada:** `formElement` — HTMLFormElement. `opts`: `{ fieldPrefix?: string }`.
-- **Salida:** `{ attached: number, payload: object }`. Crea/actualiza inputs type="hidden" con nombres gclid, utm_source, utm_medium, utm_campaign, utm_term, utm_content, attribution_captured_at, attribution_storage_version (con prefix si se indica).
-- **Comportamiento:** Idempotente por nombre de campo; no duplica inputs.
+- **Salida:** `{ attached: number, updated: number, payload: object }`. Crea o actualiza 10 inputs `type="hidden"` (`gclid`, `utm_source`, `utm_medium`, `utm_campaign`, `utm_term`, `utm_content`, `fbclid`, `msclkid`, `attribution_captured_at`, `attribution_storage_version`, con `fieldPrefix` si se indica), vaciándolos si no hay atribución vigente.
+- **Comportamiento:** Idempotente por nombre de campo; no duplica inputs ni instala observadores globales del DOM.
+
+### clearHiddenFieldsFromForm(formElement [, opts])
+
+- **Entrada:** `formElement` — HTMLFormElement. `opts`: `{ fieldPrefix?: string }`.
+- **Salida:** `{ cleared: number }`. Vacía explícitamente los 10 inputs ocultos de atribución en el formulario (recomendado tras `clearAttribution()` o expiración TTL).
 
 ### buildPayload([overrideData])
 
@@ -49,8 +59,8 @@
 
 ### buildLegacyPayload([opts])
 
-- **Entrada:** `opts`: `{ source?: string }` (ej. `{ source: 'formulario' }`).
-- **Salida:** `{ gclid: string | null, source: string | null }`. Compatible con el body del Script 2 original; usar para POST a endpoint configurable por el consumidor.
+- **Entrada:** `opts`: `{ source?: string, allowLegacyFallback?: boolean }` (`allowLegacyFallback` por defecto `false`).
+- **Salida:** `{ gclid: string | null, source: string | null }`. Usa el registro principal vigente; no trata claves `'gclid'` huérfanas sin TTL como vigentes salvo opt-in explícito `{ allowLegacyFallback: true }` en sesión no invalidada.
 
 ### buildAttributionEvent(eventType [, metadata [, opts]])
 
@@ -81,8 +91,8 @@
 
 ### sendLegacyPayload(url [, opts])
 
-- **Entrada:** `url` — string no vacía (obligatoria). `opts`: `{ source?: string, method?: string, headers?: object, mode?: string }` — `source` se pasa a buildLegacyPayload; el resto a sendToEndpoint.
-- **Salida:** `Promise<{ sent: true, response: Response } | { sent: false, reason: 'no_gclid', payload: object }>`. Si no hay gclid en el payload legado, **no hace fetch** y resuelve con `{ sent: false, reason: 'no_gclid', payload }` (Opción A: resultado controlado, no lanza). Si hay gclid, envía y resuelve con `{ sent: true, response }`. Rechaza si url no es válida o fetch no está disponible (mismo criterio que sendToEndpoint).
+- **Entrada:** `url` — string no vacía (obligatoria). `opts`: `{ source?: string, allowLegacyFallback?: boolean, method?: string, headers?: object, mode?: string }` — `source` y `allowLegacyFallback` (por defecto `false`) se pasan a `buildLegacyPayload`; el resto a `sendToEndpoint`.
+- **Salida:** `Promise<{ sent: true, response: Response } | { sent: false, reason: 'no_gclid', payload: object }>`. Si no hay gclid vigente en el payload legado, **no hace fetch** y resuelve con `{ sent: false, reason: 'no_gclid', payload }` (Opción A: resultado controlado, no lanza). Si hay gclid, envía y resuelve con `{ sent: true, response }`. Rechaza si url no es válida o fetch no está disponible (mismo criterio que sendToEndpoint).
 
 ---
 
@@ -110,7 +120,7 @@
 - `attribution:capture_success` — detail: payload guardado
 - `attribution:capture_skipped` — (si se implementa en futuras versiones)
 - `attribution:loaded_from_storage` — detail: payload leído
-- `attribution:attached_to_form` — detail: `{ form, payload, attached }`
+- `attribution:attached_to_form` — detail: `{ form, payload, attached, updated }`
 - `attribution:whatsapp_click_bound` — detail: `{ attribution, metadata, event_type, timestamp }`
 
 ## Invariantes
