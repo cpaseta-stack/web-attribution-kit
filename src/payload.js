@@ -33,7 +33,14 @@ export function buildPayload(overrideData = null) {
 
 /**
  * Build legacy handoff payload: { gclid, source }.
- * Respects primary TTL expiration (expired records purge legacy key and never revive).
+ *
+ * Security & TTL policy:
+ * - Uses the authoritative unexpired primary record from `getStored()`.
+ * - An orphan legacy 'gclid' key (without a primary record/TTL) is NOT considered
+ *   sufficient proof of validity by default (`allowLegacyFallback` defaults to `false`).
+ * - Callers migrating from legacy scripts may explicitly opt in with `{ allowLegacyFallback: true }`,
+ *   which is still blocked whenever the session has observed an expiration or revocation.
+ *
  * @param {{ source?: string, allowLegacyFallback?: boolean }} [opts]
  * @returns {{ gclid: string | null, source: string | null }}
  */
@@ -42,8 +49,8 @@ export function buildLegacyPayload(opts = {}) {
   let gclid = null;
   if (stored) {
     gclid = stored.data?.gclid ?? null;
-  } else if (opts.allowLegacyFallback !== false) {
-    gclid = getLegacyGclid();
+  } else if (opts.allowLegacyFallback === true) {
+    gclid = getLegacyGclid({ allowOrphan: true });
   }
   return {
     gclid: gclid && String(gclid).trim() ? String(gclid).trim() : null,

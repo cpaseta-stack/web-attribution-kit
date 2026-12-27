@@ -11,11 +11,12 @@ import {
   isAttributionPresent,
   isAttributionExpired,
   getLegacyGclid,
+  getStorageHealth,
 } from './storage.js';
 import { buildPayload, buildLegacyPayload } from './payload.js';
 import { buildAttributionEvent } from './persistenceEvents.js';
 import { sendToEndpoint, sendLegacyPayload } from './send.js';
-import { attachHiddenFieldsToForm } from './formBinder.js';
+import { attachHiddenFieldsToForm, clearHiddenFieldsFromForm } from './formBinder.js';
 import { trackWhatsAppClick, bindWhatsAppClick } from './whatsappClick.js';
 import { STORAGE_KEY, LEGACY_GCLID_KEY, STORAGE_VERSION, DEFAULT_TTL_DAYS, EVENT_NAMES, EVENT_TYPES } from './constants.js';
 
@@ -55,7 +56,9 @@ export {
   isAttributionPresent,
   isAttributionExpired,
   getLegacyGclid,
+  getStorageHealth,
   attachHiddenFieldsToForm,
+  clearHiddenFieldsFromForm,
   buildPayload,
   buildLegacyPayload,
   buildAttributionEvent,
@@ -80,7 +83,9 @@ export default {
   isAttributionPresent,
   isAttributionExpired,
   getLegacyGclid,
+  getStorageHealth,
   attachHiddenFieldsToForm,
+  clearHiddenFieldsFromForm,
   buildPayload,
   buildLegacyPayload,
   buildAttributionEvent,

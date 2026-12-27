@@ -50,9 +50,12 @@ describe('Script 2 equivalence', () => {
     assert.strictEqual(legacy.source, 'formulario');
   });
 
-  it('buildLegacyPayload reads from legacy key when main storage empty', () => {
+  it('buildLegacyPayload reads orphan legacy key only with explicit opt-in when main storage empty', () => {
     getStorage().setItem(LEGACY_GCLID_KEY, 'from_legacy');
-    const legacy = buildLegacyPayload({ source: 'formulario' });
+    // Default policy: orphan legacy key without TTL is NOT treated as valid
+    assert.strictEqual(buildLegacyPayload({ source: 'formulario' }).gclid, null);
+    // Explicit opt-in for legacy migration
+    const legacy = buildLegacyPayload({ source: 'formulario', allowLegacyFallback: true });
     assert.strictEqual(legacy.gclid, 'from_legacy');
     assert.strictEqual(legacy.source, 'formulario');
   });

@@ -51,6 +51,7 @@
       getLegacyGclid,
       buildLegacyPayload,
       attachHiddenFieldsToForm,
+      clearHiddenFieldsFromForm,
       bindWhatsAppClick,
       STORAGE_KEY,
     } from '../src/index.js';
@@ -100,11 +101,15 @@
         parsed.expires_at = Date.now() - 1000;
         window.localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
       }
+      // Re-sync form hidden inputs immediately so expired values are never submitted
+      attachHiddenFieldsToForm(form);
       renderState();
     });
 
     document.getElementById('clear-btn').addEventListener('click', () => {
       clearAttribution();
+      // Explicitly clear form hidden inputs upon consent revocation
+      clearHiddenFieldsFromForm(form);
       renderState();
     });
 
@@ -115,6 +120,7 @@
       getLegacyGclid,
       buildLegacyPayload,
       attachHiddenFieldsToForm,
+      clearHiddenFieldsFromForm,
       STORAGE_KEY,
     };
   </script>

@@ -1,6 +1,16 @@
 # CHANGELOG — web-attribution-kit
 
-## [0.3.0] — Release Candidate (CERT01-REM01)
+## [0.3.0] — Release Candidate (CERT01-REM02)
+
+### Remediación integral de consistencia de almacenamiento y formularios (REM02 — H003-1 a H003-4)
+
+- **Fuente de verdad lógica en sesión (`sessionState`):** nueva máquina de estados (`active`, `invalidated`, `uninitialized`) con reconciliación automática ante recuperación de `localStorage` y reporte explícito de fallos de persistencia (`{ persisted, persistenceErrors }` y `getStorageHealth()`).
+- **H003-1 y H003-2:** ni fallos selectivos de `removeItem` sobre `gclid` ni fallos de limpieza en `clearAttribution()` pueden revivir un identificador vencido o revocado; `sendLegacyPayload()` garantiza `0` llamadas a `fetch` ante vencimiento, revocación o incertidumbre. Claves legadas huérfanas sin TTL pasan a ser **opt-in explícito** (`{ allowLegacyFallback: true }` / `{ allowOrphan: true }`).
+- **H003-3:** fallos independientes o combinados de `getter`, `getItem`, `setItem` y `removeItem` jamás permiten que un dato antiguo en `localStorage` prevalezca sobre un estado lógico posterior aceptado.
+- **H003-4:** contrato explícito de formularios con `clearHiddenFieldsFromForm()` y actualización de `examples/demo.html` para limpiar campos ocultos tras revocación o expiración TTL.
+- **CI y regresiones:** incorporados todos los diagnósticos independientes de QA01 en `tests/remediationRegressions.test.js` y verificación/instalación explícita de Chromium en `.github/workflows/ci.yml`.
+
+## [0.3.0-rem01] — Release Candidate (CERT01-REM01)
 
 ### Corregido y endurecido (CERT01-REM01)
 

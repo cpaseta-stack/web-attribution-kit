@@ -9,13 +9,14 @@ Librería en módulos ES **sin dependencias de producción** para capturar y pre
 
 - **Cero dependencias de producción:** módulos ES puros (`"type": "module"`), compatibles con navegadores modernos y Node.js >= 18.
 - **Captura desde URL:** extrae `gclid`, `utm_source`, `utm_medium`, `utm_campaign`, `utm_term`, `utm_content`, `fbclid`, `msclkid`, `landing_path` y `referrer` mediante `captureFromUrl()` / `captureAndSave()`.
-- **Almacenamiento con expiración y respaldo resiliente:** persiste en `localStorage` bajo `web_attribution_data` con `captured_at`, `expires_at` (`ttlDays` configurable, por defecto `30`) y `version`. Recurre transparentemente a almacenamiento en memoria cuando `localStorage` no está disponible **o** lanza excepciones (`SecurityError`, `QuotaExceededError`, etc.).
+- **Estado lógico autoritativo y fallback resiliente:** mantiene una única máquina de estado lógico en sesión (`active`, `invalidated`, `uninitialized`) como fuente de verdad, sincronizada con `localStorage` (`web_attribution_data`, `ttlDays` configurable, por defecto `30`). Si `localStorage` no está disponible o falla cualquier operación (`getter`, `getItem`, `setItem`, `removeItem`), el estado lógico sigue prevaleciendo (sin resurrección silenciosa de datos antiguos), reconcilia automáticamente al recuperarse el almacenamiento e informa fallos mediante `{ persisted, persistenceErrors }` y `getStorageHealth()`.
 - **Política estricta del ciclo de vida de la clave heredada (`gclid`):**
-  - *Expiración:* cuando el registro principal (`web_attribution_data`) expira o está corrupto, se purgan de inmediato **ambas** claves (`web_attribution_data` y `gclid`); `buildLegacyPayload()` y `sendLegacyPayload()` nunca reviven ni transmiten identificadores expirados.
-  - *Sustitución:* guardar una nueva atribución actualiza o elimina `gclid` para impedir que identificadores antiguos persistan tras cambiar de campaña.
-  - *Revocación y limpieza:* invocar `clearAttribution()` elimina por defecto tanto `web_attribution_data` como `gclid` (solo se omite con `{ clearLegacy: false }`).
-  - *Compatibilidad heredada aislada:* si no existe registro principal, una clave `gclid` preexistente escrita por un script anterior sigue siendo legible para migración salvo que se pase `{ allowLegacyFallback: false }`, y se elimina al sustituir o invocar `clearAttribution()`.
-- **Inyección segura en formularios:** `attachHiddenFieldsToForm(form, { fieldPrefix })` crea 10 elementos `<input type="hidden">` (`gclid`, `utm_*`, `fbclid`, `msclkid`, `attribution_captured_at`, `attribution_storage_version`) con `document.createElement('input')` y asignación a `.value` (nunca `innerHTML`), de forma idempotente.
+  - *Expiración:* cuando el registro principal expira o está corrupto, la sesión pasa a `invalidated` y purga ambas claves. Incluso si `removeItem` falla selectivamente sobre `gclid`, nunca se reviven ni envían identificadores vencidos mediante `sendLegacyPayload()`.
+  - *Revocación y límite entre recargas:* `clearAttribution()` invalida inmediatamente la sesión, intenta purgar ambas claves y devuelve `{ cleared: true, persisted, persistenceErrors }`. **Límite explícito:** si el navegador impide eliminar en `localStorage` (`persisted: false`), la revocación es efectiva durante toda la sesión actual, pero no puede garantizarse tras una recarga si el almacenamiento no se recuperó antes.
+  - *Claves legadas huérfanas (solo opt-in):* una clave `gclid` huérfana sin registro principal/TTL **no** se considera vigente por defecto (`allowLegacyFallback` es `false`). Su recuperación requiere opt-in explícito (`{ allowLegacyFallback: true }` / `{ allowOrphan: true }`) y queda bloqueada si la sesión está invalidada o el almacenamiento es incierto.
+- **Contrato explícito de formularios (sin observadores globales del DOM):**
+  - Invoca `attachHiddenFieldsToForm(form, { fieldPrefix })` antes del envío del formulario para sincronizar los 10 `<input type="hidden">` (`gclid`, `utm_*`, `fbclid`, `msclkid`, `attribution_captured_at`, `attribution_storage_version`) mediante `.value` (nunca `innerHTML`).
+  - Invoca `clearHiddenFieldsFromForm(form, { fieldPrefix })` (o vuelve a invocar `attachHiddenFieldsToForm(form)`) inmediatamente tras `clearAttribution()` o expiración TTL para evitar transmitir valores obsoletos.
 - **Payloads y eventos de persistencia:** `buildPayload()`, `buildLegacyPayload()` y `buildAttributionEvent()` generan objetos normalizados para entregar a tu backend o analítica.
 - **Enriquecimiento de CTA de WhatsApp (sin llamadas a la API):** `trackWhatsAppClick()` y `bindWhatsAppClick()` enriquecen el evento de clic con la atribución vigente y emiten el `CustomEvent` `attribution:whatsapp_click_bound`. Este kit **nunca** llama a la API de WhatsApp ni envía mensajes por su cuenta.
 - **Envío HTTP opcional y explícito:** `sendToEndpoint(url, payload, opts)` y `sendLegacyPayload(url, opts)` no tienen URLs fijas ni se auto-ejecutan al capturar; el integrador pasa la URL de destino y decide cuándo invocarlos.
@@ -77,9 +78,11 @@ npm test
 # o directamente:
 node --test tests/*.test.js
 
-# Prueba E2E reproducible en navegador real (usa Chrome/Chromium/Edge local o CHROME_BIN):
+# Prueba E2E reproducible en navegador real (requiere Node >= 22 por WebSocket global y Chrome/Chromium/Edge o CHROME_BIN):
 npm run test:e2e
 ```
+
+En CI (`.github/workflows/ci.yml`), el flujo corre en `ubuntu-latest` con Node 22, verifica `google-chrome` / `chromium-browser` / `chromium` (instalando `chromium-browser` vía `apt-get` si falta) y exporta `CHROME_BIN` antes de ejecutar `npm run test:e2e`.
 
 ## Autoría y contribuciones
 

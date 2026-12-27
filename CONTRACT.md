@@ -147,3 +147,13 @@
 4. **Compatibilidad heredada aislada:** únicamente cuando `web_attribution_data` no existe se permite leer un `gclid` preexistente sin TTL para migración (desactivable con `{ allowLegacyFallback: false }`).
 5. **Fallback resiliente en memoria:** todas las operaciones de almacenamiento (`getItem`, `setItem`, `removeItem` y acceso a `globalThis.localStorage`) caen transparentemente en almacenamiento en memoria si `localStorage` no existe o lanza excepciones.
 6. **Alineación `fbclid` / `msclkid`:** `fbclid` y `msclkid` aislados son reconocidos como atribución significativa en `hasMeaningfulAttribution()`, persistidos en almacenamiento, expuestos en `buildPayload()` e inyectados como campos ocultos en `attachHiddenFieldsToForm()` (10 campos ocultos).
+
+
+---
+
+## Consistencia integral de almacenamiento, claves huérfanas y contrato de formularios (actualización REM02)
+
+1. **Fuente de verdad lógica en sesión (`sessionState`):** `active` | `invalidated` | `uninitialized`. Ningún valor persistente antiguo prevalece sobre un estado lógico posterior aceptado; ante fallos parciales o combinados de `getter`, `getItem`, `setItem` o `removeItem`, `sessionState` conserva la verdad lógica y reconcilia `localStorage` automáticamente al recuperarse.
+2. **Reporte de fallos de persistencia y límite entre recargas:** `saveAttribution()` y `clearAttribution()` devuelven `{ persisted, persistenceErrors }` (además de `getStorageHealth()`). Si el navegador impide eliminar en `localStorage` (`persisted: false`), la revocación es efectiva durante toda la sesión actual pero **no se garantiza entre recargas** si la página se recarga antes de la reconciliación.
+3. **Claves legadas huérfanas sin TTL (opt-in explícito):** una clave `gclid` huérfana no se considera válida por defecto (`allowLegacyFallback: false`, `allowOrphan: false`). Solo se recupera con opt-in explícito y nunca si la sesión está `invalidated` o si la lectura de almacenamiento es incierta. `sendLegacyPayload()` garantiza `0` llamadas a `fetch` ante vencimiento, revocación o incertidumbre.
+4. **Contrato explícito de formularios (H003-4):** sin observadores globales del DOM. El integrador debe llamar a `attachHiddenFieldsToForm(form)` antes del envío (sobrescribe o vacía los 10 campos ocultos) y a `clearHiddenFieldsFromForm(form)` tras revocación o expiración.

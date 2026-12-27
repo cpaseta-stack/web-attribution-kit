@@ -225,27 +225,29 @@ try {
   assert.strictEqual(waOut.metadata.target, 'hero_whatsapp_demo');
   assert.strictEqual(waOut.attribution.gclid, 'TEST_GCLID_999');
 
-  // 5. Simulate TTL expiry -> purges BOTH primary and legacy gclid
+  // 5. Simulate TTL expiry -> purges BOTH primary and legacy gclid AND clears form fields
   await evalJs('document.getElementById("expire-btn").click()');
   await delay(100);
   const afterExpire = await evalJs(
-    '({ attr: window.__demoKit.getAttribution(), expired: window.__demoKit.isAttributionExpired(), legacy: window.__demoKit.getLegacyGclid(), legacyRaw: localStorage.getItem("gclid"), legacyPayload: window.__demoKit.buildLegacyPayload({ source: "e2e" }) })'
+    '({ attr: window.__demoKit.getAttribution(), expired: window.__demoKit.isAttributionExpired(), legacy: window.__demoKit.getLegacyGclid(), legacyRaw: localStorage.getItem("gclid"), legacyPayload: window.__demoKit.buildLegacyPayload({ source: "e2e" }), formGclid: document.querySelector("#demo-form input[name=gclid]").value })'
   );
   assert.strictEqual(afterExpire.attr, null);
   assert.strictEqual(afterExpire.expired, true);
   assert.strictEqual(afterExpire.legacy, null);
   assert.strictEqual(afterExpire.legacyRaw, null);
   assert.strictEqual(afterExpire.legacyPayload.gclid, null);
+  assert.strictEqual(afterExpire.formGclid, '');
 
-  // 6. Explicit consent revocation via clear button
+  // 6. Explicit consent revocation via clear button -> clears storage AND form hidden inputs
   await navAndWait(`${baseUrl}?gclid=REVOKE_BROWSER_1`);
   await evalJs('document.getElementById("clear-btn").click()');
   await delay(100);
   const afterClear = await evalJs(
-    '({ attr: window.__demoKit.getAttribution(), legacy: localStorage.getItem("gclid") })'
+    '({ attr: window.__demoKit.getAttribution(), legacy: localStorage.getItem("gclid"), formGclid: document.querySelector("#demo-form input[name=gclid]").value })'
   );
   assert.strictEqual(afterClear.attr, null);
   assert.strictEqual(afterClear.legacy, null);
+  assert.strictEqual(afterClear.formGclid, '');
 
   // 7. DOM XSS safety in real Chromium
   const xssGclid = '<script>window.__xss=true</script>';
