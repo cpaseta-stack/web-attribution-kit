@@ -1,0 +1,7 @@
+{
+  "storage_key": "web_attribution_data",
+  "storage_version": "1.0",
+  "ttl_days": 30,
+  "debug": false,
+  "comment": "Referencia de defaults; el kit usa constantes en src/constants.js. Para hacerlo configurable en build time, mapear estas claves."
+}

@@ -1,0 +1,137 @@
+# CONTRACT — web-attribution-kit
+
+## API pública
+
+### captureFromUrl([locationLike])
+
+- **Entrada:** Opcional objeto `{ search, pathname, referrer }` (si no hay `window`, p. ej. en Node).
+- **Salida:** `{ data: Record<string, string|null>, hasMeaningful: boolean }`.
+- **Nota:** En navegador usa `window.location` y `document.referrer` si no se pasa argumento.
+
+### getAttribution()
+
+- **Salida:** Objeto de atribución estándar o `null` si no hay datos guardados o están expirados.
+- **Forma:** Ver "Forma estándar del payload" más abajo.
+
+### saveAttribution(data [, opts])
+
+- **Entrada:** `data` — objeto con claves gclid, utm_source, etc. `opts`: `{ ttlDays?: number, force?: boolean, legacyMode?: boolean }`. Si `legacyMode: true`, además escribe `data.gclid` en la clave `'gclid'` para compatibilidad con scripts originales.
+- **Salida:** `{ saved: boolean, payload: object | null }`.
+- **Invariante:** Solo persiste si hay al menos un campo significativo (gclid o algún utm) o `force: true`.
+
+### clearAttribution([opts])
+
+- **Entrada:** `opts`: `{ legacyMode?: boolean }`. Si `legacyMode: true`, también borra la clave `'gclid'`.
+- **Salida:** void.
+
+### getLegacyGclid()
+
+- **Salida:** `string | null`. Valor de la clave legacy `'gclid'` en storage (para compatibilidad con scripts que leían esa clave).
+
+### isAttributionPresent()
+
+- **Salida:** `boolean`. True si hay datos guardados y no expirados con al menos un campo significativo.
+
+### isAttributionExpired()
+
+- **Salida:** `boolean`. True si no hay datos o `expires_at` <= ahora.
+
+### attachHiddenFieldsToForm(formElement [, opts])
+
+- **Entrada:** `formElement` — HTMLFormElement. `opts`: `{ fieldPrefix?: string }`.
+- **Salida:** `{ attached: number, payload: object }`. Crea/actualiza inputs type="hidden" con nombres gclid, utm_source, utm_medium, utm_campaign, utm_term, utm_content, attribution_captured_at, attribution_storage_version (con prefix si se indica).
+- **Comportamiento:** Idempotente por nombre de campo; no duplica inputs.
+
+### buildPayload([overrideData])
+
+- **Entrada:** Opcional objeto de datos para sobrescribir (si no se pasa, usa storage).
+- **Salida:** Objeto estándar de atribución (siempre mismo shape).
+
+### buildLegacyPayload([opts])
+
+- **Entrada:** `opts`: `{ source?: string }` (ej. `{ source: 'formulario' }`).
+- **Salida:** `{ gclid: string | null, source: string | null }`. Compatible con el body del Script 2 original; usar para POST a endpoint configurable por el consumidor.
+
+### buildAttributionEvent(eventType [, metadata [, opts]])
+
+- **Entrada:** `eventType` — uno de `EVENT_TYPES`: `capture_success`, `form_submit`, `whatsapp_click`, `payload_built`. `metadata` — objeto opcional (JSONB). `opts`: `{ attribution_id?: string, lead_id?: string }`.
+- **Salida:** Objeto listo para persistir en `lead_attribution_events` (SQL 02): `{ event_type, attribution_id, lead_id, payload_snapshot, metadata, occurred_at }`. El backend puede mapear `occurred_at` a `created_at`.
+
+### trackWhatsAppClick([metadata])
+
+- **Entrada:** Opcional objeto `metadata` (ej. cta, label).
+- **Salida:** `{ attribution, metadata, event_type: 'whatsapp_click', timestamp }`. Dispara evento `attribution:whatsapp_click_bound`.
+
+### bindWhatsAppClick(element, [onClick])
+
+- **Entrada:** Elemento DOM, opcional callback `(payload) => void`.
+- **Salida:** void. Añade listener click que llama a trackWhatsAppClick y al callback si existe.
+
+### captureAndSave([opts])
+
+- **Entrada:** `opts`: `{ ttlDays?: number, legacyMode?: boolean }`. `legacyMode: true` hace dual-write en la clave `'gclid'`.
+- **Salida:** `{ captured: boolean, data: object }`. Captura desde URL y guarda si hay datos significativos.
+
+### sendToEndpoint(url, payload [, opts])
+
+- **Entrada:** `url` — string no vacía (obligatoria; no se hardcodea en el kit). `payload` — objeto a enviar (se serializa con JSON.stringify). `opts`: `{ method?: string, headers?: object, mode?: string }` (method default `'POST'`, headers default `{ 'Content-Type': 'application/json' }`).
+- **Salida:** `Promise<Response>`. La promesa del fetch. Rechaza si la URL no es válida, si `fetch` no está disponible en el entorno, o si falla la red.
+- **Headers:** Si se pasan `opts.headers` custom, **reemplazan por completo** el default; el kit **no** hace merge con `Content-Type: application/json`. Si el consumidor necesita ese header, debe incluirlo explícitamente en `opts.headers`.
+- **Errores:** Rechaza con Error `[kit-gclid] sendToEndpoint: url is required and must be a non-empty string` si url falta o está vacía. Rechaza con `fetch is not available in this environment` si `typeof fetch === 'undefined'`.
+
+### sendLegacyPayload(url [, opts])
+
+- **Entrada:** `url` — string no vacía (obligatoria). `opts`: `{ source?: string, method?: string, headers?: object, mode?: string }` — `source` se pasa a buildLegacyPayload; el resto a sendToEndpoint.
+- **Salida:** `Promise<{ sent: true, response: Response } | { sent: false, reason: 'no_gclid', payload: object }>`. Si no hay gclid en el payload legado, **no hace fetch** y resuelve con `{ sent: false, reason: 'no_gclid', payload }` (Opción A: resultado controlado, no lanza). Si hay gclid, envía y resuelve con `{ sent: true, response }`. Rechaza si url no es válida o fetch no está disponible (mismo criterio que sendToEndpoint).
+
+---
+
+## Forma estándar del payload
+
+```json
+{
+  "gclid": "ABC123",
+  "utm_source": "google",
+  "utm_medium": "cpc",
+  "utm_campaign": "clinica-madrid",
+  "utm_term": null,
+  "utm_content": null,
+  "fbclid": null,
+  "msclkid": null,
+  "landing_path": "/landing",
+  "referrer": "https://www.google.com/",
+  "captured_at": "2026-03-15T16:00:00.000Z",
+  "storage_version": "1.0"
+}
+```
+
+## Eventos publicados (CustomEvent en window)
+
+- `attribution:capture_success` — detail: payload guardado
+- `attribution:capture_skipped` — (si se implementa en futuras versiones)
+- `attribution:loaded_from_storage` — detail: payload leído
+- `attribution:attached_to_form` — detail: `{ form, payload, attached }`
+- `attribution:whatsapp_click_bound` — detail: `{ attribution, metadata, event_type, timestamp }`
+
+## Invariantes
+
+- No se guardan valores vacíos o solo espacios en storage.
+- `expires_at` = captured_at + TTL (días).
+- Versión en storage = "1.0" (constante).
+
+## Errores esperables
+
+- Si `localStorage` no está disponible: fallback en memoria (sin persistencia entre recargas).
+- Si `formElement` no es un form válido: `attachHiddenFieldsToForm` devuelve `{ attached: 0, payload }`.
+
+## Alineación con SQL del kit
+
+- **sql/001_init_gclid_attribution.sql:** El payload estándar (`buildPayload()`) y los campos del kit coinciden con las columnas de la tabla (gclid, utm_*, landing_path, referrer, captured_at, etc.). El backend persiste cuando registra lead o evento.
+- **sql/002_lead_attribution_events.sql:** `buildAttributionEvent(eventType, metadata, opts)` construye un objeto con `event_type`, `attribution_id`, `lead_id`, `payload_snapshot`, `metadata`, `occurred_at`, listo para que el backend lo inserte. Columnas de la tabla: event_type, attribution_id, lead_id, payload_snapshot (JSONB), metadata (JSONB), created_at (backend usa occurred_at).
+
+## Limitaciones conocidas
+
+- Sin localStorage (privado/SSR): solo memoria.
+- El kit **no autoenvía** al capturar; el envío es explícito y opcional (sendLegacyPayload o sendToEndpoint con URL que pasa el consumidor). No hay URLs hardcodeadas.
+- Si el entorno no tiene `fetch` (p. ej. algún Node antiguo), sendToEndpoint/sendLegacyPayload rechazan con error claro.
+- No llama a WhatsApp API ni a Google Ads.

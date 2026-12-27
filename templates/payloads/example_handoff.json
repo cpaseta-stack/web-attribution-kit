@@ -1,0 +1,19 @@
+{
+  "lead_input": {
+    "name": "Juan",
+    "phone": "+34600123456",
+    "email": "juan@example.com"
+  },
+  "attribution": {
+    "gclid": "ABC123",
+    "utm_source": "google",
+    "utm_medium": "cpc",
+    "utm_campaign": "clinica-madrid",
+    "utm_term": null,
+    "utm_content": null,
+    "landing_path": "/landing",
+    "referrer": "https://www.google.com/",
+    "captured_at": "2026-03-15T16:00:00.000Z",
+    "storage_version": "1.0"
+  }
+}

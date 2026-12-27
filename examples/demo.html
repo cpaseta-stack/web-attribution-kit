@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>web-attribution-kit — Synthetic Demo</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; }
+    pre { background: #f4f4f4; padding: 0.75rem; overflow-x: auto; }
+    .row { margin: 1rem 0; display: flex; gap: 0.75rem; flex-wrap: wrap; }
+    button, a.cta { padding: 0.5rem 0.9rem; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h1>web-attribution-kit — Synthetic Demo</h1>
+  <p>Offline synthetic page using fictional data and simulated destinations only (no external requests).</p>
+
+  <form id="demo-form">
+    <label>
+      Name (fictional):
+      <input type="text" name="lead_name" value="Alex Demo" />
+    </label>
+    <button type="submit" id="submit-btn">Attach &amp; Simulate Submit</button>
+  </form>
+
+  <div class="row">
+    <a href="#simulated-whatsapp" id="wa-cta" class="cta" data-cta="hero_whatsapp_demo">
+      Simulated WhatsApp CTA (no network)
+    </a>
+    <button type="button" id="expire-btn">Simulate TTL Expiry</button>
+    <button type="button" id="clear-btn">Clear Attribution</button>
+  </div>
+
+  <h2>State</h2>
+  <pre id="state-output"></pre>
+  <h2>Last Form Snapshot</h2>
+  <pre id="form-output"></pre>
+  <h2>Last WhatsApp CTA Payload</h2>
+  <pre id="wa-output"></pre>
+
+  <script type="module">
+    import {
+      captureAndSave,
+      getAttribution,
+      clearAttribution,
+      isAttributionExpired,
+      attachHiddenFieldsToForm,
+      bindWhatsAppClick,
+      STORAGE_KEY,
+    } from '../src/index.js';
+
+    const stateOut = document.getElementById('state-output');
+    const formOut = document.getElementById('form-output');
+    const waOut = document.getElementById('wa-output');
+    const form = document.getElementById('demo-form');
+    const waCta = document.getElementById('wa-cta');
+
+    function renderState() {
+      const current = getAttribution();
+      stateOut.textContent = JSON.stringify(
+        {
+          attribution: current,
+          expired: isAttributionExpired(),
+          storageKey: STORAGE_KEY,
+        },
+        null,
+        2
+      );
+    }
+
+    // Capture on load (only when consent has been granted by the host application)
+    captureAndSave({ ttlDays: 30, legacyMode: true });
+    attachHiddenFieldsToForm(form);
+    renderState();
+
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const result = attachHiddenFieldsToForm(form);
+      const hidden = Object.fromEntries(
+        Array.from(form.querySelectorAll('input[type="hidden"]')).map((el) => [el.name, el.value])
+      );
+      formOut.textContent = JSON.stringify({ attached: result.attached, hiddenFields: hidden }, null, 2);
+      renderState();
+    });
+
+    bindWhatsAppClick(waCta, (payload) => {
+      waOut.textContent = JSON.stringify(payload, null, 2);
+    });
+
+    document.getElementById('expire-btn').addEventListener('click', () => {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        parsed.expires_at = Date.now() - 1000;
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+      }
+      renderState();
+    });
+
+    document.getElementById('clear-btn').addEventListener('click', () => {
+      clearAttribution();
+      renderState();
+    });
+
+    // Expose safe read helpers for automated browser E2E verification
+    window.__demoKit = { getAttribution, isAttributionExpired, attachHiddenFieldsToForm, STORAGE_KEY };
+  </script>
+</body>
+</html>

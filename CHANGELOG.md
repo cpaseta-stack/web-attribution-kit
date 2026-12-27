@@ -1,0 +1,61 @@
+# CHANGELOG — web-attribution-kit
+
+## [0.3.0] — 2026-03-15
+
+### Añadido (helper opcional de envío HTTP)
+
+- **sendToEndpoint(url, payload [, opts]):** Envía un payload por POST (o method en opts) a la URL indicada. No hardcodea URLs; requiere fetch disponible. Rechaza si url no es válida o fetch no existe.
+- **sendLegacyPayload(url [, opts]):** Construye el payload legado con buildLegacyPayload(opts) y lo envía a la URL si hay gclid. Si no hay gclid, no hace fetch y resuelve con `{ sent: false, reason: 'no_gclid', payload }` (Opción A). Equivalente práctico al POST automático del Script 2; la URL la pasa el consumidor.
+- **src/send.js:** Módulo con la lógica de envío; sin mezcla con storage.
+- **Tests:** send.test.js — rechazo sin URL, sin fetch, serialización y headers por defecto, sendLegacyPayload con/sin gclid.
+- **Documentación:** CONTRACT, README, docs/examples.md, docs/scripts-replacement.md actualizados. Diferencia entre buildLegacyPayload, sendLegacyPayload y sendToEndpoint explicada.
+
+### Sin cambios de diseño
+
+- No se autoenvía al capturar; la llamada a sendLegacyPayload o sendToEndpoint es explícita.
+- No hay URLs hardcodeadas; el consumidor pasa la URL.
+
+---
+
+## [0.2.0] — 2026-03-15
+
+### Añadido (gap closure vs scripts originales y SQL 02)
+
+- **Compatibilidad legacy:** Clave `LEGACY_GCLID_KEY` ('gclid'). Opción `legacyMode` en `saveAttribution`, `captureAndSave` y `clearAttribution` para dual-write y borrado en esa clave. `getLegacyGclid()` para leerla.
+- **buildLegacyPayload(opts):** Devuelve `{ gclid, source }` (ej. `{ source: 'formulario' }`) para replicar el body del Script 2; el consumidor hace el POST a su URL.
+- **buildAttributionEvent(eventType, metadata, opts):** Objeto listo para persistir en `lead_attribution_events` (estructura de evento de persistencia): event_type, attribution_id, lead_id, payload_snapshot, metadata, occurred_at. Constante `EVENT_TYPES` (capture_success, form_submit, whatsapp_click, payload_built).
+- **Documentación:** docs/scripts-replacement.md (cómo reemplazar Script 1 y Script 2; qué cambió). README, CONTRACT, CONFIG, architecture y examples actualizados con flujo gclid → payload → evento persistible.
+- **Tests:** scriptsEquivalence.test.js (Script 1 y Script 2), persistenceEvents.test.js (buildAttributionEvent), whatsappClick.test.js (forma del payload), TTL expiry en storage.test.js, buildLegacyPayload en payload.test.js.
+
+### Sin cambios de diseño (v0.2)
+
+- No se escribe a DB desde frontend; buildAttributionEvent entrega el objeto para que el backend lo inserte.
+- A partir de v0.3 el kit puede enviar opcionalmente con sendLegacyPayload/sendToEndpoint (URL por el consumidor).
+
+---
+
+## [0.1.0] — 2026-03-15
+
+### Añadido
+
+- Kit inicial en `/Kits/web-attribution-kit`.
+- Captura de gclid, utm_source, utm_medium, utm_campaign, utm_term, utm_content; opcionalmente fbclid, msclkid, landing_path, referrer.
+- Persistencia en localStorage con timestamp, TTL (30 días) y versión; fallback en memoria.
+- API pública: captureFromUrl, getAttribution, saveAttribution, clearAttribution, isAttributionPresent, isAttributionExpired, attachHiddenFieldsToForm, buildPayload, trackWhatsAppClick, bindWhatsAppClick, captureAndSave.
+- Eventos CustomEvent: attribution:capture_success, loaded_from_storage, attached_to_form, whatsapp_click_bound.
+- Validación: no guardar vacíos; hasMeaningfulAttribution para decidir persistencia.
+- Tests: capture, storage, payload, formBinder (node --test).
+- Documentación: README, KIT_MANIFEST, CONTRACT, CONFIG, DEPENDENCIES, TESTING; docs/architecture, runbook, migration, examples.
+- Plantillas: env.example, config.example.json, payloads/example_handoff.json.
+- SQL: 001_init_gclid_attribution.sql, 002_lead_attribution_events.sql para persistencia futura en backend.
+
+### No incluido (límites del kit)
+
+- Librería autónoma sin dependencias externas.
+- Sin llamadas a WhatsApp API, Google Ads ni CRM.
+- Sin scoring ni IA.
+- Endpoint de backend no incluido (handoff documentado; implementación en consumidor).
+
+### Nota de naming
+
+- Naming canónico: GCLID en documentación y constantes. El kit se nombra web-attribution-kit.

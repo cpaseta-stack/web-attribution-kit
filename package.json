@@ -1,0 +1,35 @@
+{
+  "name": "web-attribution-kit",
+  "version": "0.3.0",
+  "description": "Zero-dependency ES module toolkit to capture and preserve GCLID/UTM web attribution for forms, payloads, and WhatsApp CTAs",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "README.es.md",
+    "LICENSE",
+    "CHANGELOG.md",
+    "CONTRACT.md"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  },
+  "keywords": [
+    "gclid",
+    "utm",
+    "attribution",
+    "marketing-attribution",
+    "frontend",
+    "esm",
+    "zero-dependencies"
+  ],
+  "author": "Carlos Paseta",
+  "license": "GPL-3.0-or-later"
+}
